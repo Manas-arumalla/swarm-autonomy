@@ -13,7 +13,9 @@ NOTE: the loop logic is built from tested cores (PID, px4_frames), but this node
 re-validated in live flight end-to-end; the proven flight path remains ``sim/scripts/*``.
 
 Namespacing: instantiated once per drone under ``/drone_N`` so PX4 topics resolve
-to that vehicle's uXRCE-DDS client (``fmu/in/*``, ``fmu/out/*``). Requires the
+to that vehicle's uXRCE-DDS client (``fmu/in/*``, ``fmu/out/*``); ``sim/launch_sim.sh`` starts
+PX4 instance N with ``PX4_UXRCE_DDS_NS=drone_N`` to match. Commands are addressed to that
+instance's MAVLink system id (N + 1). Requires the
 ``px4_msgs`` overlay; in its absence the node logs and idles so the launch graph
 still comes up.
 """
@@ -33,7 +35,7 @@ from rclpy.qos import (
 )
 
 from .pid import PID
-from .px4_frames import ned_to_world_pos, world_to_ned_vel
+from .px4_frames import ned_to_world_pos, px4_system_id, world_to_ned_vel
 
 try:
     from px4_msgs.msg import (
@@ -61,6 +63,7 @@ class OffboardControl(Node):
         self.declare_parameter("spawn_north", 0.0)
         self.declare_parameter("waypoint_tol_m", 1.0)
 
+        self.drone_id = int(self.get_parameter("drone_id").value)
         self.alt = float(self.get_parameter("takeoff_alt_m").value)
         self.spawn = (float(self.get_parameter("spawn_east").value),
                       float(self.get_parameter("spawn_north").value))
@@ -175,7 +178,9 @@ class OffboardControl(Node):
         c.command = command
         c.param1 = p1
         c.param2 = p2
-        c.target_system = 1
+        # Address this drone's PX4 instance (MAV_SYS_ID = instance + 1); Commander drops
+        # commands meant for another system id, so a fixed target arms only drone 0.
+        c.target_system = px4_system_id(self.drone_id)
         c.target_component = 1
         c.source_system = 1
         c.source_component = 1

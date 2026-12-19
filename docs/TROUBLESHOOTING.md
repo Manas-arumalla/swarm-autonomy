@@ -116,6 +116,25 @@ Two link styles, easy to conflate:
 Whichever you use, filter received messages by `msg.get_srcSystem() == i + 1`; multi-vehicle
 sockets see stray traffic.
 
+### ROS 2 graph: drone 0 never sees its topics, drones 1..N never arm
+
+**Symptom.** With `multi_drone.launch.py`, `offboard_control` streams setpoints but nothing moves:
+`ros2 topic list` shows `/fmu/...` and `/px4_1/fmu/...` while the nodes publish under
+`/drone_0/fmu/...`, `/drone_1/fmu/...`. Fix the namespaces and drone 0 flies, but drones 1..N
+still never arm or enter OFFBOARD, and PX4 logs no error.
+
+**Cause.** Two independent addressing mismatches, both silent:
+
+1. *Topic namespace.* PX4's uXRCE-DDS client uses no prefix for instance 0 and `px4_<i>` for the
+   others; the launch files namespace drone *i*'s nodes as `drone_<i>`. The topics never meet.
+2. *MAVLink system id.* SITL sets `MAV_SYS_ID = instance + 1`, and Commander drops any
+   `vehicle_command` whose `target_system` is neither its own id nor 0. A hardcoded
+   `target_system = 1` reaches drone 0 only.
+
+**Fix.** `sim/launch_sim.sh` starts instance *i* with `PX4_UXRCE_DDS_NS=drone_<i>`, and
+`offboard_control` sets `target_system = drone_id + 1` (`px4_frames.px4_system_id`, unit-tested
+against both the launch file and the launcher).
+
 ### `param_set` corrupts INT32 parameters
 
 **Symptom.** You set an INT32 parameter (e.g. `EKF2_GPS_CTRL`, `CBRK_SUPPLY_CHK`) over MAVLink

@@ -45,7 +45,7 @@ choke point** that makes "bandwidth-limited radio" a measured quantity, and a **
 pursuit** layer for decentralized role allocation and target interception.
 
 I separate **algorithmic cores** (pure, dependency-free, unit-tested Python) from **ROS 2 node
-wrappers**, so the coordination, comms, mapping, and planning logic is verified by **77 unit
+wrappers**, so the coordination, comms, mapping, and planning logic is verified by **82 unit
 tests** and reproduced by headless benchmark scripts that need no GPU and no manual piloting.
 
 ### What's mine vs. what's integrated
@@ -166,7 +166,7 @@ Two architectural principles run through the codebase:
 2. **Pure cores, thin nodes.** Each algorithm (link model, CBBA, pursuit geometry, ESDF, planner,
    PID, Kalman tracker, ORCA-style avoidance) lives in a dependency-free module with plain-pytest
    tests; these cores drive the headless sim and the experiments directly. The logic is verified
-   without a simulator in the loop — **77 unit tests**.
+   without a simulator in the loop — **82 unit tests**.
 
 > **Implementation status.** The validated, demonstrated capabilities — GPS-denied
 > VIO↔EKF2 handover, camera-guided pursuit, cooperative exploration, planning among buildings, and

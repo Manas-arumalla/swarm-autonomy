@@ -59,3 +59,28 @@ def world_to_ned_vel(v_east: float, v_north: float, v_up: float):
     NED: vx = North, vy = East, vz = Down (so climbing is NEGATIVE vz).
     """
     return (v_north, v_east, -v_up)
+
+
+# --- multi-vehicle addressing -----------------------------------------------------------------
+def px4_system_id(drone_id: int) -> int:
+    """MAVLink system id of the PX4 SITL instance hosting ``drone_id``.
+
+    PX4's SITL startup sets ``MAV_SYS_ID = px4_instance + 1``, and Commander silently drops any
+    ``vehicle_command`` whose ``target_system`` is neither its own id nor 0 (broadcast). A
+    hardcoded target of 1 therefore arms only drone 0; every other vehicle ignores the command.
+    """
+    if drone_id < 0:
+        raise ValueError(f"drone_id must be >= 0, got {drone_id}")
+    return int(drone_id) + 1
+
+
+def px4_dds_namespace(drone_id: int) -> str:
+    """ROS 2 namespace of ``drone_id``'s PX4 uXRCE-DDS topics (``/<ns>/fmu/in/*``, ``fmu/out/*``).
+
+    Must match the namespace the launch files give that drone's nodes. PX4's default is no prefix
+    for instance 0 and ``px4_<i>`` otherwise, so ``sim/launch_sim.sh`` overrides it with
+    ``PX4_UXRCE_DDS_NS`` set to this value for every instance.
+    """
+    if drone_id < 0:
+        raise ValueError(f"drone_id must be >= 0, got {drone_id}")
+    return f"drone_{int(drone_id)}"

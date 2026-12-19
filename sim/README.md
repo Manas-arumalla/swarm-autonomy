@@ -36,5 +36,9 @@ sim/launch_sim.sh                                          # PX4 SITL + Gazebo +
 ros2 launch swarm_autonomy_bringup multi_drone.launch.py num_drones:=3
 ```
 
+`launch_sim.sh` (env `N`, `WORLD`, `HEADLESS`, `MODEL`) starts PX4 instance *i* with its uXRCE-DDS
+topics under `/drone_<i>/fmu/*` and MAVLink system id *i*+1, matching the namespaces and command
+addressing of the ROS 2 graph. Keep `N` small on machines with limited RAM.
+
 See `sim/launch_sim.sh`, `sim/worlds/`, and the EKF2 GPS-denied parameters for the world and flight
 configuration.
