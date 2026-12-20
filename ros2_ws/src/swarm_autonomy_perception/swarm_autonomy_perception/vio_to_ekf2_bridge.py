@@ -60,7 +60,7 @@ class VioToEkf2Bridge(Node):
             Odometry, self.get_parameter("vio_odom_topic").value, self._on_odom, qos)
         if _HAVE_PX4:
             self.create_subscription(
-                VehicleLocalPosition, "fmu/out/vehicle_local_position", self._on_local, qos)
+                VehicleLocalPosition, "fmu/out/vehicle_local_position_v1", self._on_local, qos)
             self._pub = self.create_publisher(
                 VehicleOdometry, "fmu/in/vehicle_visual_odometry", 10)
             self.get_logger().info("vio_to_ekf2_bridge up; collecting an arc for alignment...")

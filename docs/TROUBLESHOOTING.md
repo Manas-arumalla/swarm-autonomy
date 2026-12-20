@@ -135,6 +135,38 @@ still never arm or enter OFFBOARD, and PX4 logs no error.
 `offboard_control` sets `target_system = drone_id + 1` (`px4_frames.px4_system_id`, unit-tested
 against both the launch file and the launcher).
 
+### ROS 2 nodes come up, log "streaming", and never publish a single setpoint
+
+**Symptom.** Every node starts cleanly, `offboard_control` logs that it is streaming, yet
+`ros2 topic hz /drone_0/fmu/in/offboard_control_mode` shows nothing and the vehicles never leave
+their pre-flight mode.
+
+**Cause.** `use_sim_time: true` with nothing publishing `/clock`. ROS time stays at zero, so every
+node timer waits forever; `ros2 topic info /clock` shows subscribers and **0 publishers**.
+
+**Fix.** Either bridge the Gazebo clock to `/clock` or run on wall time. The graph runs on wall
+time (`use_sim_time: false` in `drone_params.yaml`): PX4's uXRCE-DDS client time-syncs incoming
+timestamps itself, and one fewer process to keep alive means one fewer way to stall every node.
+
+### A PX4 topic is listed but its subscriber never receives anything
+
+**Symptom.** `vehicle_status` arrives fine, but `vehicle_local_position` never does; the node logs
+`RTPS_READER_HISTORY Error: Change payload size of '220' bytes is larger than the history payload
+size of '207' bytes`.
+
+**Cause.** Two mismatches that look identical from the subscriber's side:
+
+1. *Versioned topic names.* Recent PX4 firmware publishes some topics with a message-version
+   suffix: `fmu/out/vehicle_local_position_v1`, `vehicle_status_v4`, `vehicle_command_ack_v1`.
+   Subscribing to the bare name matches nothing. Inputs (`fmu/in/*`) stay unversioned.
+2. *Stale `px4_msgs`.* The ROS-side definitions must match the firmware exactly. A
+   `release/1.15` checkout against a 1.18 firmware decodes small messages by luck and drops
+   any message that grew (the 220-vs-207-byte error above).
+
+**Fix.** Take topic names from PX4's own log (`grep "data writer" px4_0.log`), and build
+`px4_msgs` from the firmware's definitions: `scripts/setup.sh` copies `msg/`, `msg/versioned/`
+and `srv/` from the PX4 tree in use into `px4_msgs` before the workspace build.
+
 ### `param_set` corrupts INT32 parameters
 
 **Symptom.** You set an INT32 parameter (e.g. `EKF2_GPS_CTRL`, `CBRK_SUPPLY_CHK`) over MAVLink

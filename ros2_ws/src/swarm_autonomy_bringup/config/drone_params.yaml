@@ -3,7 +3,10 @@
 
 /**:
   ros__parameters:
-    use_sim_time: true
+    # Wall-clock time. Nothing in this graph publishes /clock, and with sim time on every
+    # node timer stays at t=0 and never fires (offboard_control then never streams or arms).
+    # PX4's uXRCE-DDS client time-syncs incoming timestamps itself.
+    use_sim_time: false
 
 offboard_control:
   ros__parameters:

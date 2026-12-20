@@ -45,7 +45,7 @@ choke point** that makes "bandwidth-limited radio" a measured quantity, and a **
 pursuit** layer for decentralized role allocation and target interception.
 
 I separate **algorithmic cores** (pure, dependency-free, unit-tested Python) from **ROS 2 node
-wrappers**, so the coordination, comms, mapping, and planning logic is verified by **82 unit
+wrappers**, so the coordination, comms, mapping, and planning logic is verified by **83 unit
 tests** and reproduced by headless benchmark scripts that need no GPU and no manual piloting.
 
 ### What's mine vs. what's integrated
@@ -166,7 +166,7 @@ Two architectural principles run through the codebase:
 2. **Pure cores, thin nodes.** Each algorithm (link model, CBBA, pursuit geometry, ESDF, planner,
    PID, Kalman tracker, ORCA-style avoidance) lives in a dependency-free module with plain-pytest
    tests; these cores drive the headless sim and the experiments directly. The logic is verified
-   without a simulator in the loop — **82 unit tests**.
+   without a simulator in the loop — **83 unit tests**.
 
 > **Implementation status.** The validated, demonstrated capabilities — GPS-denied
 > VIO↔EKF2 handover, camera-guided pursuit, cooperative exploration, planning among buildings, and
@@ -175,9 +175,11 @@ Two architectural principles run through the codebase:
 > brokers all topic types, the map-merge node fuses neighbour deltas into the planning grid, the
 > target detector runs the shared blob/back-projection core, the VIO→EKF2 bridge applies the
 > validated trajectory-fit alignment with capture-time stamping, and the offboard node follows
-> planner routes through the tested PID + frame helpers. End-to-end ROS-graph flight has not yet
-> been re-validated live, so the proven flight path remains the standalone scripts. Claims are
-> scoped accordingly.
+> planner routes through the tested PID + frame helpers. The graph flies live: with
+> `sim/launch_sim.sh` and `multi_drone.launch.py`, two PX4 SITL vehicles arm into OFFBOARD, take
+> off, hold altitude, and follow a route to its waypoint and hold there (verified against Gazebo
+> ground truth). The full autonomy missions (VIO handover, camera-guided pursuit) still run
+> through the standalone scripts, and claims are scoped accordingly.
 
 See [**docs/architecture.md**](docs/architecture.md) for the full system design.
 

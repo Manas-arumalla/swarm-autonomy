@@ -48,6 +48,15 @@ def ned_to_world_pos(north: float, east: float,
     return (spawn_east + east, spawn_north + north)
 
 
+def world_to_ned_pos(east: float, north: float, up: float,
+                     spawn_east: float = 0.0, spawn_north: float = 0.0):
+    """World (East, North, Up) -> PX4 LOCAL_NED position (origin = the vehicle's spawn).
+
+    Inverse of :func:`ned_to_world_pos`, plus altitude: NED z is Down, so ``up`` is negated.
+    """
+    return (north - spawn_north, east - spawn_east, -up)
+
+
 def ned_to_world_vel(v_north: float, v_east: float):
     """PX4 LOCAL_NED velocity -> world (vE, vN)."""
     return (v_east, v_north)

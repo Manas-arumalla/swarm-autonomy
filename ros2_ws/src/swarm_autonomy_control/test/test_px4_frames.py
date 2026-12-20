@@ -11,6 +11,7 @@ from swarm_autonomy_control.px4_frames import (
     VELOCITY_SETPOINT_MASK,
     ned_to_world_pos,
     ned_to_world_vel,
+    world_to_ned_pos,
     world_to_ned_vel,
 )
 
@@ -42,3 +43,10 @@ def test_climb_is_negative_vz():
     # sign error this module exists to prevent).
     _, _, vz = world_to_ned_vel(0.0, 0.0, v_up=2.0)
     assert vz == -2.0
+
+
+def test_world_to_ned_pos_inverts_ned_to_world_pos():
+    # a waypoint 3 m east, 1 m north of the spawn at (-6, -6), 3 m up
+    n, e, d = world_to_ned_pos(-3.0, -5.0, 3.0, spawn_east=-6.0, spawn_north=-6.0)
+    assert (n, e, d) == (1.0, 3.0, -3.0)                 # NED: z down, so climbing is negative
+    assert ned_to_world_pos(n, e, spawn_east=-6.0, spawn_north=-6.0) == (-3.0, -5.0)

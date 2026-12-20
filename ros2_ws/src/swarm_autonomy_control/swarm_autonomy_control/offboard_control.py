@@ -9,8 +9,9 @@ command, converted to the NED setpoint fields by the unit-tested
 :mod:`~swarm_autonomy_control.px4_frames` helpers. ``spawn_east``/``spawn_north`` give the
 drone's world spawn (PX4's local-NED origin), mapping local NED into the shared map frame.
 
-NOTE: the loop logic is built from tested cores (PID, px4_frames), but this node has not yet been
-re-validated in live flight end-to-end; the proven flight path remains ``sim/scripts/*``.
+The loop logic is built from tested cores (PID, px4_frames). Flown live with two PX4 SITL
+vehicles via ``sim/launch_sim.sh`` + ``multi_drone.launch.py``: arm, OFFBOARD, takeoff, and route
+following, holding at the last reached waypoint once a route runs out.
 
 Namespacing: instantiated once per drone under ``/drone_N`` so PX4 topics resolve
 to that vehicle's uXRCE-DDS client (``fmu/in/*``, ``fmu/out/*``); ``sim/launch_sim.sh`` starts
@@ -35,7 +36,7 @@ from rclpy.qos import (
 )
 
 from .pid import PID
-from .px4_frames import ned_to_world_pos, px4_system_id, world_to_ned_vel
+from .px4_frames import ned_to_world_pos, px4_system_id, world_to_ned_pos, world_to_ned_vel
 
 try:
     from px4_msgs.msg import (
@@ -78,6 +79,7 @@ class OffboardControl(Node):
         self._route: list[tuple[float, float, float]] = []   # world ENU waypoints
         self._wp_i = 0
         self._pos = None                                       # world (E, N, Up)
+        self._hold_ned = [0.0, 0.0, -self.alt]                 # hover point, PX4 local NED
 
         if not _HAVE_PX4:
             self.get_logger().warn(
@@ -102,7 +104,7 @@ class OffboardControl(Node):
         self._status_sub = self.create_subscription(
             VehicleStatus, "fmu/out/vehicle_status_v4", self._on_status, px4_qos)
         self.create_subscription(
-            VehicleLocalPosition, "fmu/out/vehicle_local_position", self._on_local, px4_qos)
+            VehicleLocalPosition, "fmu/out/vehicle_local_position_v1", self._on_local, px4_qos)
         self.create_subscription(Path, "trajectory", self._on_route, 10)
         self._arming_state = 0
         self._nav_state = 0
@@ -130,9 +132,11 @@ class OffboardControl(Node):
     def _current_waypoint(self):
         """First not-yet-reached waypoint of the active route, advancing as we arrive."""
         while self._wp_i < len(self._route) and self._pos is not None:
-            wx, wy, _ = self._route[self._wp_i]
+            wx, wy, wz = self._route[self._wp_i]
             if math.hypot(wx - self._pos[0], wy - self._pos[1]) > self.wp_tol:
                 return self._route[self._wp_i]
+            # Reached: hover here once the route runs out, not back at the takeoff point.
+            self._hold_ned = list(world_to_ned_pos(wx, wy, wz, *self.spawn))
             self._wp_i += 1
         return None
 
@@ -150,8 +154,9 @@ class OffboardControl(Node):
             sp.velocity = list(world_to_ned_vel(v_e, v_n, v_up))
             self._publish_mode(velocity=True)
         else:
-            # Bringup / route finished: hold a position setpoint at the takeoff altitude.
-            sp.position = [0.0, 0.0, -self.alt]  # NED: negative z is up
+            # Bringup: hover above the takeoff point. Route finished: hover at its last
+            # reached waypoint (NED: negative z is up).
+            sp.position = list(self._hold_ned)
             self._publish_mode(velocity=False)
         self._sp_pub.publish(sp)
 

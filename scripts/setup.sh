@@ -30,8 +30,8 @@ sudo apt-get install -y \
   build-essential cmake git
 
 echo "== ROS 2 interface + bridge sources =="
-clone https://github.com/PX4/px4_msgs.git          px4_msgs        release/1.15
-clone https://github.com/PX4/px4_ros_com.git       px4_ros_com     release/1.15
+clone https://github.com/PX4/px4_msgs.git          px4_msgs
+clone https://github.com/PX4/px4_ros_com.git       px4_ros_com
 
 echo "== planners / exploration / VIO =="
 clone https://github.com/ZJU-FAST-Lab/ego-planner-swarm.git ego-planner-swarm
@@ -59,6 +59,16 @@ if [ ! -d "$PX4_DIR/.git" ]; then
 else
   echo "  [skip] PX4-Autopilot present at $PX4_DIR"
 fi
+
+echo "== px4_msgs <- PX4 firmware message definitions =="
+# px4_msgs must match the firmware byte-for-byte: a stale definition (e.g. release/1.15 against
+# a 1.18 firmware) fails to deserialize larger messages such as vehicle_local_position_v1, and
+# the subscriber silently never receives them. Copy the definitions from the PX4 tree in use.
+rm -f "$TP/px4_msgs/msg/"*.msg "$TP/px4_msgs/srv/"*.srv
+cp "$PX4_DIR/msg/"*.msg "$TP/px4_msgs/msg/"
+if [ -d "$PX4_DIR/msg/versioned" ]; then cp "$PX4_DIR/msg/versioned/"*.msg "$TP/px4_msgs/msg/"; fi
+if [ -d "$PX4_DIR/srv" ]; then cp "$PX4_DIR/srv/"*.srv "$TP/px4_msgs/srv/"; fi
+echo "  synced $(find "$TP/px4_msgs/msg" -name '*.msg' | wc -l) messages from $PX4_DIR"
 
 echo
 echo "Done. Next:"
